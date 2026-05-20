@@ -1,0 +1,275 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Home,
+  MessageCircle,
+  Users,
+  CalendarDays,
+  Activity,
+  Award,
+  AlertTriangle,
+  UserCheck,
+  LogIn,
+  LogOut,
+  Sun,
+  Bell,
+  Pill,
+} from "lucide-react";
+
+interface SidebarUserProps {
+  staffInfo: {
+    name: string;
+    role: string;
+    avatar: string;
+    status: string;
+    todayHours: string;
+    shift: string;
+  };
+  shiftSchedule: {
+    date: string;
+    startTime: string;
+    endTime: string;
+    breakTime: string;
+  };
+  checkInTime: string | null;
+  checkOutTime: string | null;
+  showCheckIn: boolean;
+  onCheckIn: () => void;
+  onCheckOut: () => void;
+  activeTab?: string;
+  onTabChange?: (tab: string) => void;
+  stats?: {
+    lowStock?: number;
+    totalThisWeek?: number;
+  };
+}
+
+export function SidebarUser({
+  staffInfo,
+  shiftSchedule,
+  checkInTime,
+  checkOutTime,
+  showCheckIn,
+  onCheckIn,
+  onCheckOut,
+  activeTab,
+  onTabChange,
+  stats = { lowStock: 3, totalThisWeek: 63 },
+}: SidebarUserProps) {
+  const pathname = usePathname();
+
+  // Navigation items with their respective paths
+  const navItems = [
+    { 
+      label: "Tableau de bord", 
+      icon: Home, 
+      path: "/dashboard/user",
+      tab: "dashboard"
+    },
+    { 
+      label: "Messages", 
+      icon: MessageCircle, 
+      path: "/user/chat",
+      tab: "messages"
+    },
+    { 
+      label: "Médicaments", 
+      icon: Pill, 
+      path: "/user/medicaments",
+      tab: "medicaments"
+    },
+    { 
+      label: "Événements", 
+      icon: CalendarDays, 
+      path: "/user/events",
+      tab: "events"
+    },
+  ];
+
+  // Check if a nav item is active based on current path
+  const isActive = (path: string) => {
+    if (path === "/dashboard/user") {
+      return pathname === path;
+    }
+    return pathname.startsWith(path);
+  };
+
+  const handleNavigation = (path: string, tab: string) => {
+    if (onTabChange) {
+      onTabChange(tab);
+    }
+  };
+
+  return (
+    <aside className="hidden w-72 shrink-0 border-r border-indigo-100 bg-white p-5 lg:block overflow-y-auto">
+      {/* Logo - Clickable to go to dashboard */}
+      <Link href="/dashboard/user" className="flex items-center gap-3 group">
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-600 text-white shadow-lg shadow-indigo-200 transition-transform group-hover:scale-105">
+          <Activity className="h-7 w-7" />
+        </div>
+        <div>
+          <h1 className="text-xl font-extrabold text-slate-950">
+            MedCare<span className="text-indigo-600">Staff</span>
+          </h1>
+          <p className="text-xs font-semibold text-slate-400">Espace Personnel</p>
+        </div>
+      </Link>
+
+
+
+      {/* Navigation */}
+      <nav className="mt-6 space-y-2">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = isActive(item.path);
+          
+          return (
+            <Link
+              key={item.label}
+              href={item.path}
+              onClick={() => handleNavigation(item.path, item.tab)}
+              className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-bold transition ${
+                active
+                  ? "bg-gradient-to-r from-indigo-600 to-indigo-600 text-white shadow-lg shadow-indigo-200"
+                  : "text-slate-600 hover:bg-indigo-50 hover:text-indigo-600"
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Shift Info - Clickable to go to schedule */}
+      <Link 
+        href="/user/schedule"
+        className="mt-8 rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-white p-5 block transition hover:shadow-md hover:scale-[1.02]"
+      >
+        <div className="flex items-center gap-2 mb-3">
+          <Award className="h-5 w-5 text-indigo-600" />
+          <p className="text-xs font-semibold text-slate-500">Shift aujourd'hui</p>
+        </div>
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-2xl font-extrabold text-indigo-600">{staffInfo.shift}</p>
+            <p className="text-xs text-slate-500 mt-1">{staffInfo.todayHours}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-sm font-bold text-slate-700">Présence</p>
+            <p className="text-xs text-green-600">{checkInTime ? `Check-in: ${checkInTime}` : "Non pointé"}</p>
+            {checkOutTime && <p className="text-xs text-slate-500">Check-out: {checkOutTime}</p>}
+          </div>
+        </div>
+      </Link>
+
+      {/* Stock Alerts - Clickable to go to stock page */}
+      <Link 
+        href="/user/stock"
+        className="mt-6 rounded-3xl bg-indigo-50 p-4 block transition hover:bg-indigo-100 hover:shadow-md"
+      >
+        <div className="flex items-center gap-2 mb-2">
+          <AlertTriangle className="h-4 w-4 text-amber-600" />
+          <p className="text-xs font-bold text-slate-700">Alertes stock</p>
+        </div>
+        <p className="text-2xl font-extrabold text-amber-600">{stats.lowStock}</p>
+        <p className="text-xs text-slate-500">produits en stock faible</p>
+        <div className="mt-3 pt-2 border-t border-indigo-200">
+          <div className="flex justify-between text-xs">
+            <span className="text-slate-500">Consommation semaine:</span>
+            <span className="font-bold text-indigo-600">{stats.totalThisWeek} unités</span>
+          </div>
+        </div>
+      </Link>
+
+      {/* Presence Check Section (Mobile/Compact) */}
+      <div className="mt-6 rounded-3xl border border-indigo-100 bg-white p-4 lg:hidden">
+        <div className="flex items-center gap-2 mb-3">
+          <UserCheck className="h-5 w-5 text-indigo-600" />
+          <h3 className="font-extrabold text-slate-950 text-sm">Pointage présence</h3>
+        </div>
+        <div className="flex gap-3">
+          {showCheckIn ? (
+            <button
+              onClick={onCheckIn}
+              className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-600 px-3 py-2 text-xs font-extrabold text-white shadow-md"
+            >
+              <LogIn className="h-3 w-3" />
+              Check-in
+            </button>
+          ) : (
+            <div className="flex-1 rounded-xl bg-green-50 p-2 text-center">
+              <p className="text-xs font-bold text-green-600">✓ Pointé à {checkInTime}</p>
+            </div>
+          )}
+          {checkInTime && !checkOutTime && (
+            <button
+              onClick={onCheckOut}
+              className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-extrabold text-indigo-600"
+            >
+              <LogOut className="h-3 w-3" />
+              Check-out
+            </button>
+          )}
+          {checkOutTime && (
+            <div className="flex-1 rounded-xl bg-slate-50 p-2 text-center">
+              <p className="text-xs font-bold text-slate-600">Départ à {checkOutTime}</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Shift Status (Mobile/Compact) */}
+      <div className="mt-4 rounded-3xl border border-indigo-100 bg-white p-4 lg:hidden">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Activity className="h-5 w-5 text-indigo-600" />
+            <h3 className="font-extrabold text-slate-950 text-sm">Statut du shift</h3>
+          </div>
+          <div className="flex items-center gap-1">
+            <Sun className="h-3 w-3 text-amber-500" />
+            <span className="text-xs font-bold text-indigo-600">{staffInfo.shift}</span>
+          </div>
+        </div>
+        <div className="relative h-1.5 bg-indigo-100 rounded-full mb-3">
+          <div className="absolute h-full w-[60%] bg-gradient-to-r from-indigo-500 to-indigo-500 rounded-full" />
+        </div>
+        <div className="flex justify-between text-xs">
+          <div>
+            <p className="text-slate-500">Début</p>
+            <p className="font-bold text-slate-700">{shiftSchedule.startTime}</p>
+          </div>
+          <div className="text-center">
+            <p className="text-slate-500">Pause</p>
+            <p className="font-bold text-slate-700">{shiftSchedule.breakTime}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-slate-500">Fin</p>
+            <p className="font-bold text-slate-700">{shiftSchedule.endTime}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Notification Bell - Clickable to go to notifications */}
+      <Link 
+        href="/user/notifications"
+        className="mt-6 flex items-center justify-between rounded-3xl border border-indigo-100 bg-white p-4 transition hover:shadow-md hover:bg-indigo-50"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100">
+            <Bell className="h-4 w-4 text-indigo-600" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-700">Notifications</p>
+            <p className="text-xs text-slate-400">Voir toutes les alertes</p>
+          </div>
+        </div>
+        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
+          3
+        </div>
+      </Link>
+    </aside>
+  );
+}

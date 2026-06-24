@@ -1,0 +1,201 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  MEMBER
+}
+
+enum MemberStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ShiftType {
+  MORNING
+  EVENING
+  NIGHT
+  ON_CALL
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+enum StockMovementType {
+  IN
+  OUT
+  ADJUSTMENT
+}
+
+enum ReplacementStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         UserRole     @default(MEMBER)
+  status       MemberStatus @default(ACTIVE)
+  phone        String?
+  staffRole    String?
+  department   String?
+  hireDate     DateTime?
+  weeklyHours  Int          @default(40)
+  specialty    String?
+  city         String?
+  cin          String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  assignedTasks Task[]          @relation("AssignedTasks")
+  createdTasks  Task[]          @relation("CreatedTasks")
+  shifts        Shift[]
+  stockMoves    StockMovement[]
+  sentMessages  ChatMessage[]   @relation("SentMessages")
+  replacementRequests ReplacementRequest[] @relation("ReplacementRequester")
+  replacementApprovals ReplacementRequest[] @relation("ReplacementApprover")
+  notifications Notification[]
+}
+
+model Medication {
+  id          String          @id @default(cuid())
+  name        String
+  reference   String?         @unique
+  category    String?
+  unit        String          @default("unit")
+  quantity    Int             @default(0)
+  minQuantity Int             @default(0)
+  location    String?
+  batch       String?
+  expiresAt   DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  movements StockMovement[]
+  notifications Notification[]
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  type      String
+  severity  String   @default("INFO")
+  fingerprint String @unique
+  targetRole UserRole?
+  targetUserId String?
+  medicationId String?
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  targetUser User? @relation(fields: [targetUserId], references: [id])
+  medication Medication? @relation(fields: [medicationId], references: [id])
+
+  @@index([targetUserId, readAt])
+  @@index([targetRole, readAt])
+  @@index([type, createdAt])
+}
+
+model StockMovement {
+  id           String            @id @default(cuid())
+  type         StockMovementType
+  quantity     Int
+  note         String?
+  medicationId String
+  performedById String
+  createdAt    DateTime          @default(now())
+
+  medication  Medication @relation(fields: [medicationId], references: [id])
+  performedBy User       @relation(fields: [performedById], references: [id])
+}
+
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  status      TaskStatus @default(TODO)
+  dueDate     DateTime?
+  assignedToId String?
+  createdById  String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  assignedTo User? @relation("AssignedTasks", fields: [assignedToId], references: [id])
+  createdBy  User  @relation("CreatedTasks", fields: [createdById], references: [id])
+}
+
+model Shift {
+  id        String    @id @default(cuid())
+  type      ShiftType
+  startsAt  DateTime
+  endsAt    DateTime
+  memberId  String
+  note      String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  member User @relation(fields: [memberId], references: [id])
+  replacementRequests ReplacementRequest[]
+}
+
+model ReplacementRequest {
+  id          String            @id @default(cuid())
+  reason      String?
+  status      ReplacementStatus @default(PENDING)
+  shiftId     String
+  requesterId String
+  approverId  String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  shift     Shift @relation(fields: [shiftId], references: [id])
+  requester User  @relation("ReplacementRequester", fields: [requesterId], references: [id])
+  approver  User? @relation("ReplacementApprover", fields: [approverId], references: [id])
+
+  @@index([requesterId, status])
+  @@index([shiftId])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  body      String
+  senderId  String
+  room      String   @default("general")
+  createdAt DateTime @default(now())
+
+  sender User @relation("SentMessages", fields: [senderId], references: [id])
+}
+
+model MedicalEvent {
+  id             String   @id @default(cuid())
+  title          String
+  type           String
+  category       String
+  description    String?
+  date           DateTime
+  location       String?
+  organizer      String?
+  targetAudience String?
+  status         String   @default("A venir")
+  priority       String   @default("Normale")
+  activities     String   @default("[]")
+  color          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}

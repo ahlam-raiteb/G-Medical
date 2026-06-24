@@ -1,105 +1,68 @@
+"use client";
+
+import { useDeferredValue, useEffect, useState } from "react";
 import Sidebar from "@/compenents/Sidebar/page";
+import { apiFetch } from "@/lib/api";
 import {
-  Home,
   Package,
-  Users,
-  Clock,
-  CalendarDays,
   Search,
   Bell,
   AlertTriangle,
   CheckCircle2,
   Info,
   ChevronRight,
-  ShieldCheck,
-  Activity,
   Plus,
   Download,
-  Upload,
-  Filter,
-  MoreHorizontal,
-  Pencil,
   Trash2,
 } from "lucide-react";
 
+type StockItem = {
+  id: string;
+  name: string;
+  category: string | null;
+  reference: string | null;
+  quantity: number;
+  minQuantity: number;
+  unit: string;
+  location: string | null;
+  batch: string | null;
+  expiresAt: string | null;
+  status: "OK" | "LOW_STOCK" | "EXPIRING_SOON";
+};
 
+type StockMovement = {
+  id: string;
+  item: string;
+  type: "IN" | "OUT" | "ADJUSTMENT";
+  quantity: number;
+  date: string;
+  user: string;
+};
 
-const stockItems = [
-  {
-    name: "Paracétamol 500mg",
-    category: "Médicament",
-    reference: "MED-001",
-    quantity: 1250,
-    minStock: 500,
-    unit: "Boîtes",
-    location: "Armoire A1",
-    batch: "LOT-2026-04",
-    expiry: "15 Juin 2026",
-    status: "OK",
-    statusClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  },
-  {
-    name: "Gants médicaux Medium",
-    category: "Consommable",
-    reference: "CON-024",
-    quantity: 120,
-    minStock: 300,
-    unit: "Unités",
-    location: "Stock B2",
-    batch: "GLV-2026-01",
-    expiry: "—",
-    status: "Stock bas",
-    statusClass: "bg-pink-50 text-pink-700 border-pink-200",
-  },
-  {
-    name: "Seringues 5ml",
-    category: "Matériel",
-    reference: "MAT-017",
-    quantity: 850,
-    minStock: 500,
-    unit: "Unités",
-    location: "Stock C1",
-    batch: "SYR-2026-02",
-    expiry: "10 Août 2026",
-    status: "Expire bientôt",
-    statusClass: "bg-amber-50 text-amber-700 border-amber-200",
-  },
-  {
-    name: "Solution antiseptique",
-    category: "Hygiène",
-    reference: "HYG-011",
-    quantity: 60,
-    minStock: 100,
-    unit: "Flacons",
-    location: "Armoire A3",
-    batch: "ANT-2026-03",
-    expiry: "05 Juil 2026",
-    status: "Stock bas",
-    statusClass: "bg-pink-50 text-pink-700 border-pink-200",
-  },
-  {
-    name: "Masques chirurgicaux",
-    category: "Consommable",
-    reference: "CON-033",
-    quantity: 2400,
-    minStock: 1000,
-    unit: "Unités",
-    location: "Stock B1",
-    batch: "MSK-2026-08",
-    expiry: "—",
-    status: "OK",
-    statusClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  },
-];
+type StockDashboard = {
+  summary: {
+    total: number;
+    lowStock: number;
+    expiringSoon: number;
+    ok: number;
+  };
+  items: StockItem[];
+  movements: StockMovement[];
+};
 
-const stockMovements = [
-  { item: "Paracétamol 500mg", type: "Entrée", quantity: "+250", date: "Aujourd’hui", user: "Admin Stock" },
-  { item: "Gants médicaux Medium", type: "Sortie", quantity: "-80", date: "Hier", user: "Nurse Emily" },
-  { item: "Solution antiseptique", type: "Sortie", quantity: "-20", date: "Hier", user: "Dr. Sarah" },
-  { item: "Seringues 5ml", type: "Correction", quantity: "+50", date: "12 Mai", user: "Admin Stock" },
-];
-
-function LayoutShell({ active = "Stock", title, subtitle, children }) {
+function LayoutShell({
+  title,
+  subtitle,
+  search,
+  onSearchChange,
+  children,
+}: {
+  title: React.ReactNode;
+  subtitle: string;
+  search: string;
+  onSearchChange: (value: string) => void;
+  children: React.ReactNode;
+}) {
   return (
     <div className="min-h-screen bg-white text-slate-950">
       <div className="flex min-h-screen">
@@ -118,7 +81,12 @@ function LayoutShell({ active = "Stock", title, subtitle, children }) {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="flex h-12 min-w-0 items-center gap-3 rounded-2xl border border-pink-100 bg-white px-4 shadow-sm sm:w-96">
                 <Search className="h-5 w-5 shrink-0 text-slate-400" />
-                <input className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400" placeholder="Rechercher..." />
+                <input
+                  value={search}
+                  onChange={(event) => onSearchChange(event.target.value)}
+                  className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
+                  placeholder="Rechercher..."
+                />
               </div>
 
               <button className="relative flex h-12 w-12 items-center justify-center rounded-2xl border border-pink-100 bg-white text-slate-600 shadow-sm transition hover:text-[#ec008c]">
@@ -137,7 +105,21 @@ function LayoutShell({ active = "Stock", title, subtitle, children }) {
   );
 }
 
-function StatCard({ title, value, subtitle, icon: Icon, accent = "text-[#ec008c]", bg = "bg-pink-50" }) {
+function StatCard({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
+  accent = "text-[#ec008c]",
+  bg = "bg-pink-50",
+}: {
+  title: string;
+  value: number;
+  subtitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+  accent?: string;
+  bg?: string;
+}) {
   return (
     <div className="rounded-3xl border border-pink-100 bg-white p-5 shadow-sm shadow-pink-50 transition hover:-translate-y-1 hover:shadow-lg hover:shadow-pink-100/70">
       <div className="flex items-center justify-between gap-4">
@@ -156,17 +138,118 @@ function StatCard({ title, value, subtitle, icon: Icon, accent = "text-[#ec008c]
 }
 
 export default function StockPage() {
+  const [data, setData] = useState<StockDashboard | null>(null);
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
+  const deferredSearch = useDeferredValue(search);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const query = deferredSearch.trim()
+      ? `?search=${encodeURIComponent(deferredSearch.trim())}`
+      : "";
+
+    apiFetch<StockDashboard>(`/admin/stock${query}`, {
+      signal: controller.signal,
+    })
+      .then((response) => {
+        setData(response);
+        setError("");
+      })
+      .catch((requestError: unknown) => {
+        if (requestError instanceof DOMException && requestError.name === "AbortError") {
+          return;
+        }
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Impossible de charger le stock",
+        );
+      });
+
+    return () => controller.abort();
+  }, [deferredSearch]);
+
+  const removeItem = async (item: StockItem) => {
+    if (!window.confirm(`Supprimer ${item.name} ?`)) return;
+
+    try {
+      await apiFetch(`/admin/stock/items/${item.id}`, { method: "DELETE" });
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              items: current.items.filter((entry) => entry.id !== item.id),
+              summary: {
+                ...current.summary,
+                total: Math.max(0, current.summary.total - 1),
+              },
+            }
+          : current,
+      );
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Suppression impossible",
+      );
+    }
+  };
+
+  const exportCsv = () => {
+    if (!data?.items.length) return;
+    const rows = [
+      ["Produit", "Categorie", "Reference", "Quantite", "Minimum", "Unite", "Expiration", "Localisation"],
+      ...data.items.map((item) => [
+        item.name,
+        item.category ?? "",
+        item.reference ?? "",
+        String(item.quantity),
+        String(item.minQuantity),
+        item.unit,
+        item.expiresAt ?? "",
+        item.location ?? "",
+      ]),
+    ];
+    const csv = rows
+      .map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(","))
+      .join("\n");
+    const url = URL.createObjectURL(
+      new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }),
+    );
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `stock-medical-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const summary = data?.summary ?? {
+    total: 0,
+    lowStock: 0,
+    expiringSoon: 0,
+    ok: 0,
+  };
+  const stockItems = data?.items ?? [];
+  const stockMovements = data?.movements ?? [];
+
   return (
     <LayoutShell
-      active="Stock"
       title={<>Gestion du <span className="text-[#ec008c]">stock</span></>}
       subtitle="Suivez les médicaments, consommables, quantités, expirations et mouvements de stock."
+      search={search}
+      onSearchChange={setSearch}
     >
+      {error && (
+        <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+          {error}
+        </div>
+      )}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard title="Produits référencés" value="500+" subtitle="Médicaments et consommables" icon={Package} />
-        <StatCard title="Stock bas" value="12" subtitle="Articles sous le minimum" icon={AlertTriangle} accent="text-pink-600" bg="bg-pink-50" />
-        <StatCard title="Expirent bientôt" value="8" subtitle="Dans les 30 prochains jours" icon={Info} accent="text-amber-600" bg="bg-amber-50" />
-        <StatCard title="Stock OK" value="436" subtitle="Articles disponibles" icon={CheckCircle2} accent="text-emerald-600" bg="bg-emerald-50" />
+        <StatCard title="Produits référencés" value={summary.total} subtitle="Médicaments et consommables" icon={Package} />
+        <StatCard title="Stock bas" value={summary.lowStock} subtitle="Articles sous le minimum" icon={AlertTriangle} accent="text-pink-600" bg="bg-pink-50" />
+        <StatCard title="Expirent bientôt" value={summary.expiringSoon} subtitle="Dans les 30 prochains jours" icon={Info} accent="text-amber-600" bg="bg-amber-50" />
+        <StatCard title="Stock OK" value={summary.ok} subtitle="Articles disponibles" icon={CheckCircle2} accent="text-emerald-600" bg="bg-emerald-50" />
       </section>
 
       <section className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
@@ -178,9 +261,7 @@ export default function StockPage() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <button className="inline-flex items-center gap-2 rounded-2xl border border-pink-100 bg-white px-4 py-3 text-sm font-extrabold text-slate-600 shadow-sm hover:bg-pink-50 hover:text-[#ec008c]"><Filter className="h-4 w-4" />Filtrer</button>
-              <button className="inline-flex items-center gap-2 rounded-2xl border border-pink-100 bg-white px-4 py-3 text-sm font-extrabold text-slate-600 shadow-sm hover:bg-pink-50 hover:text-[#ec008c]"><Upload className="h-4 w-4" />Importer</button>
-              <button className="inline-flex items-center gap-2 rounded-2xl border border-pink-100 bg-white px-4 py-3 text-sm font-extrabold text-slate-600 shadow-sm hover:bg-pink-50 hover:text-[#ec008c]"><Download className="h-4 w-4" />Exporter</button>
+              <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-2xl border border-pink-100 bg-white px-4 py-3 text-sm font-extrabold text-slate-600 shadow-sm hover:bg-pink-50 hover:text-[#ec008c]"><Download className="h-4 w-4" />Exporter CSV</button>
               <button className="inline-flex items-center gap-2 rounded-2xl bg-[#ec008c] px-4 py-3 text-sm font-extrabold text-white shadow-lg shadow-pink-200 hover:bg-pink-600"><Plus className="h-4 w-4" />Ajouter produit</button>
             </div>
           </div>
@@ -202,29 +283,34 @@ export default function StockPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-pink-50">
-                {stockItems.map((item) => (
-                  <tr key={item.reference} className="hover:bg-pink-50/40">
+                {stockItems.map((item) => {
+                  const status =
+                    item.status === "LOW_STOCK"
+                      ? { label: "Stock bas", className: "bg-pink-50 text-pink-700 border-pink-200" }
+                      : item.status === "EXPIRING_SOON"
+                        ? { label: "Expire bientôt", className: "bg-amber-50 text-amber-700 border-amber-200" }
+                        : { label: "OK", className: "bg-emerald-50 text-emerald-700 border-emerald-200" };
+
+                  return <tr key={item.id} className="hover:bg-pink-50/40">
                     <td className="px-5 py-4">
                       <div className="font-extrabold text-slate-950">{item.name}</div>
-                      <div className="text-xs font-semibold text-slate-400">Lot: {item.batch}</div>
+                      <div className="text-xs font-semibold text-slate-400">Lot: {item.batch ?? "—"}</div>
                     </td>
-                    <td className="px-5 py-4 font-semibold text-slate-600">{item.category}</td>
-                    <td className="px-5 py-4 font-semibold text-slate-500">{item.reference}</td>
-                    <td className={`px-5 py-4 font-extrabold ${item.quantity <= item.minStock ? "text-pink-600" : "text-slate-950"}`}>{item.quantity}</td>
-                    <td className="px-5 py-4 font-semibold text-slate-600">{item.minStock}</td>
+                    <td className="px-5 py-4 font-semibold text-slate-600">{item.category ?? "—"}</td>
+                    <td className="px-5 py-4 font-semibold text-slate-500">{item.reference ?? "—"}</td>
+                    <td className={`px-5 py-4 font-extrabold ${item.quantity <= item.minQuantity ? "text-pink-600" : "text-slate-950"}`}>{item.quantity}</td>
+                    <td className="px-5 py-4 font-semibold text-slate-600">{item.minQuantity}</td>
                     <td className="px-5 py-4 font-semibold text-slate-600">{item.unit}</td>
-                    <td className="px-5 py-4 font-semibold text-slate-600">{item.expiry}</td>
-                    <td className="px-5 py-4 font-semibold text-slate-600">{item.location}</td>
-                    <td className="px-5 py-4"><span className={`rounded-full border px-3 py-1 text-xs font-extrabold ${item.statusClass}`}>{item.status}</span></td>
+                    <td className="px-5 py-4 font-semibold text-slate-600">{item.expiresAt ? new Date(item.expiresAt).toLocaleDateString("fr-FR") : "—"}</td>
+                    <td className="px-5 py-4 font-semibold text-slate-600">{item.location ?? "—"}</td>
+                    <td className="px-5 py-4"><span className={`rounded-full border px-3 py-1 text-xs font-extrabold ${status.className}`}>{status.label}</span></td>
                     <td className="px-5 py-4">
                       <div className="flex justify-end gap-2">
-                        <button className="rounded-xl border border-pink-100 p-2 text-slate-500 hover:bg-pink-50 hover:text-[#ec008c]"><Pencil className="h-4 w-4" /></button>
-                        <button className="rounded-xl border border-pink-100 p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
-                        <button className="rounded-xl border border-pink-100 p-2 text-slate-500 hover:bg-pink-50 hover:text-[#ec008c]"><MoreHorizontal className="h-4 w-4" /></button>
+                        <button onClick={() => removeItem(item)} aria-label={`Supprimer ${item.name}`} className="rounded-xl border border-pink-100 p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
                       </div>
                     </td>
-                  </tr>
-                ))}
+                  </tr>;
+                })}
               </tbody>
             </table>
           </div>
@@ -244,15 +330,18 @@ export default function StockPage() {
             <h3 className="text-lg font-extrabold text-slate-950">Mouvements récents</h3>
             <div className="mt-4 space-y-4">
               {stockMovements.map((movement) => (
-                <div key={`${movement.item}-${movement.date}`} className="border-b border-pink-50 pb-4 last:border-0 last:pb-0">
+                <div key={movement.id} className="border-b border-pink-50 pb-4 last:border-0 last:pb-0">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-sm font-extrabold text-slate-950">{movement.item}</p>
-                      <p className="mt-1 text-xs font-semibold text-slate-500">{movement.type} • {movement.user}</p>
+                      <p className="mt-1 text-xs font-semibold text-slate-500">{movement.type === "IN" ? "Entrée" : movement.type === "OUT" ? "Sortie" : "Correction"} • {movement.user}</p>
                     </div>
-                    <span className={`rounded-full px-3 py-1 text-xs font-extrabold ${movement.quantity.startsWith("+") ? "bg-emerald-50 text-emerald-700" : "bg-pink-50 text-pink-700"}`}>{movement.quantity}</span>
+                    <span className={`rounded-full px-3 py-1 text-xs font-extrabold ${movement.quantity >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-pink-50 text-pink-700"}`}>
+                      {movement.quantity > 0 ? "+" : ""}
+                      {movement.quantity}
+                    </span>
                   </div>
-                  <p className="mt-2 text-xs font-semibold text-slate-400">{movement.date}</p>
+                  <p className="mt-2 text-xs font-semibold text-slate-400">{new Date(movement.date).toLocaleString("fr-FR")}</p>
                 </div>
               ))}
             </div>

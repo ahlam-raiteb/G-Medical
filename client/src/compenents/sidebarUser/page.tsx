@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   Home,
   MessageCircle,
-  Users,
   CalendarDays,
   Activity,
   Award,
@@ -17,9 +17,27 @@ import {
   Bell,
   Pill,
 } from "lucide-react";
+import { useAuthSession } from "@/lib/auth";
+import { apiFetch } from "@/lib/api";
+import { getRealtimeSocket } from "@/lib/realtime";
+
+type LiveNotification = {
+  id: string;
+  title: string;
+  body: string;
+  severity: string;
+  readAt: string | null;
+  createdAt: string;
+};
+
+type LiveChatMessage = {
+  id: string;
+  room: string;
+  sender: { id: string };
+};
 
 interface SidebarUserProps {
-  staffInfo: {
+  staffInfo?: {
     name: string;
     role: string;
     avatar: string;
@@ -27,17 +45,17 @@ interface SidebarUserProps {
     todayHours: string;
     shift: string;
   };
-  shiftSchedule: {
+  shiftSchedule?: {
     date: string;
     startTime: string;
     endTime: string;
     breakTime: string;
   };
-  checkInTime: string | null;
-  checkOutTime: string | null;
-  showCheckIn: boolean;
-  onCheckIn: () => void;
-  onCheckOut: () => void;
+  checkInTime?: string | null;
+  checkOutTime?: string | null;
+  showCheckIn?: boolean;
+  onCheckIn?: () => void;
+  onCheckOut?: () => void;
   activeTab?: string;
   onTabChange?: (tab: string) => void;
   stats?: {
@@ -54,11 +72,92 @@ export function SidebarUser({
   showCheckIn,
   onCheckIn,
   onCheckOut,
-  activeTab,
   onTabChange,
   stats = { lowStock: 3, totalThisWeek: 63 },
 }: SidebarUserProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, logout } = useAuthSession();
+  const [notifications, setNotifications] = useState<LiveNotification[]>([]);
+  const [latestNotification, setLatestNotification] =
+    useState<LiveNotification | null>(null);
+  const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  const safeStaffInfo = staffInfo ?? {
+    name: user ? `${user.firstName} ${user.lastName}` : "Membre médical",
+    role: "Équipe médicale",
+    avatar: "MM",
+    status: "Connecté",
+    todayHours: "—",
+    shift: "Planning",
+  };
+  const safeShiftSchedule = shiftSchedule ?? {
+    date: new Date().toLocaleDateString("fr-FR"),
+    startTime: "—",
+    endTime: "—",
+    breakTime: "—",
+  };
+  const safeCheckInTime = checkInTime ?? null;
+  const safeCheckOutTime = checkOutTime ?? null;
+  const safeShowCheckIn = showCheckIn ?? true;
+  const safeOnCheckIn = onCheckIn ?? (() => undefined);
+  const safeOnCheckOut = onCheckOut ?? (() => undefined);
+  const unreadCount = notifications.filter((item) => !item.readAt).length;
+
+  useEffect(() => {
+    if (pathname.startsWith("/user/chat")) setUnreadMessages(0);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    let mounted = true;
+    void apiFetch<LiveNotification[]>("/notifications")
+      .then((items) => {
+        if (mounted) setNotifications(items);
+      })
+      .catch(() => undefined);
+
+    const socket = getRealtimeSocket();
+    if (!socket) return () => {
+      mounted = false;
+    };
+
+    setIsRealtimeConnected(socket.connected);
+    const onConnect = () => setIsRealtimeConnected(true);
+    const onDisconnect = () => setIsRealtimeConnected(false);
+    socket.emit("notification:join");
+    const onNotification = (notification: LiveNotification) => {
+      setNotifications((current) => [
+        notification,
+        ...current.filter((item) => item.id !== notification.id),
+      ]);
+      setLatestNotification(notification);
+      window.setTimeout(() => {
+        setLatestNotification((current) =>
+          current?.id === notification.id ? null : current,
+        );
+      }, 5500);
+    };
+    const onChatMessage = (message: LiveChatMessage) => {
+      if (message.sender.id === user.id) return;
+      if (pathname.startsWith("/user/chat")) return;
+      setUnreadMessages((count) => count + 1);
+    };
+
+    socket.emit("chat:join", "general");
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    socket.on("notification:new", onNotification);
+    socket.on("chat:message", onChatMessage);
+    return () => {
+      mounted = false;
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
+      socket.off("notification:new", onNotification);
+      socket.off("chat:message", onChatMessage);
+    };
+  }, [pathname, user]);
 
   // Navigation items with their respective paths
   const navItems = [
@@ -102,8 +201,13 @@ export function SidebarUser({
     }
   };
 
+  const handleLogout = () => {
+    logout();
+    router.replace("/login");
+  };
+
   return (
-    <aside className="hidden w-72 shrink-0 border-r border-indigo-100 bg-white p-5 lg:block overflow-y-auto">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 border-r border-indigo-100 bg-white p-5 lg:block overflow-y-auto">
       {/* Logo - Clickable to go to dashboard */}
       <Link href="/dashboard/user" className="flex items-center gap-3 group">
         <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-600 text-white shadow-lg shadow-indigo-200 transition-transform group-hover:scale-105">
@@ -117,7 +221,34 @@ export function SidebarUser({
         </div>
       </Link>
 
-
+      {user && (
+        <div className="mt-6 rounded-3xl border border-indigo-100 bg-indigo-50/70 p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-sm font-extrabold text-indigo-600 shadow-sm">
+              {user.firstName.charAt(0)}
+              {user.lastName.charAt(0)}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold text-slate-950">
+                {user.firstName} {user.lastName}
+              </p>
+              <p className="truncate text-xs font-semibold text-slate-500">{user.email}</p>
+            </div>
+          </div>
+          <div className="mt-3 flex items-center justify-between">
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-indigo-600">
+              Staff
+            </span>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold text-slate-500 transition hover:bg-white hover:text-indigo-600"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Déconnexion
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Navigation */}
       <nav className="mt-6 space-y-2">
@@ -137,11 +268,25 @@ export function SidebarUser({
               }`}
             >
               <Icon className="h-5 w-5" />
-              {item.label}
+              <span className="min-w-0 flex-1">{item.label}</span>
+              {item.tab === "messages" && unreadMessages > 0 && (
+                <span className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-extrabold ${
+                  active ? "bg-white text-indigo-600" : "bg-indigo-600 text-white"
+                }`}>
+                  {unreadMessages}
+                </span>
+              )}
             </Link>
           );
         })}
       </nav>
+
+      <div className="mt-4 flex items-center justify-between rounded-2xl border border-indigo-100 bg-white px-4 py-3 text-xs font-extrabold">
+        <span className="text-slate-500">Temps réel</span>
+        <span className={isRealtimeConnected ? "text-emerald-600" : "text-amber-600"}>
+          {isRealtimeConnected ? "Connecté" : "Connexion..."}
+        </span>
+      </div>
 
       {/* Shift Info - Clickable to go to schedule */}
       <Link 
@@ -150,17 +295,17 @@ export function SidebarUser({
       >
         <div className="flex items-center gap-2 mb-3">
           <Award className="h-5 w-5 text-indigo-600" />
-          <p className="text-xs font-semibold text-slate-500">Shift aujourd'hui</p>
+          <p className="text-xs font-semibold text-slate-500">Shift aujourd&apos;hui</p>
         </div>
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-2xl font-extrabold text-indigo-600">{staffInfo.shift}</p>
-            <p className="text-xs text-slate-500 mt-1">{staffInfo.todayHours}</p>
+            <p className="text-2xl font-extrabold text-indigo-600">{safeStaffInfo.shift}</p>
+            <p className="text-xs text-slate-500 mt-1">{safeStaffInfo.todayHours}</p>
           </div>
           <div className="text-right">
             <p className="text-sm font-bold text-slate-700">Présence</p>
-            <p className="text-xs text-green-600">{checkInTime ? `Check-in: ${checkInTime}` : "Non pointé"}</p>
-            {checkOutTime && <p className="text-xs text-slate-500">Check-out: {checkOutTime}</p>}
+            <p className="text-xs text-green-600">{safeCheckInTime ? `Check-in: ${safeCheckInTime}` : "Non pointé"}</p>
+            {safeCheckOutTime && <p className="text-xs text-slate-500">Check-out: {safeCheckOutTime}</p>}
           </div>
         </div>
       </Link>
@@ -191,9 +336,9 @@ export function SidebarUser({
           <h3 className="font-extrabold text-slate-950 text-sm">Pointage présence</h3>
         </div>
         <div className="flex gap-3">
-          {showCheckIn ? (
+          {safeShowCheckIn ? (
             <button
-              onClick={onCheckIn}
+              onClick={safeOnCheckIn}
               className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-600 px-3 py-2 text-xs font-extrabold text-white shadow-md"
             >
               <LogIn className="h-3 w-3" />
@@ -201,21 +346,21 @@ export function SidebarUser({
             </button>
           ) : (
             <div className="flex-1 rounded-xl bg-green-50 p-2 text-center">
-              <p className="text-xs font-bold text-green-600">✓ Pointé à {checkInTime}</p>
+              <p className="text-xs font-bold text-green-600">✓ Pointé à {safeCheckInTime}</p>
             </div>
           )}
-          {checkInTime && !checkOutTime && (
+          {safeCheckInTime && !safeCheckOutTime && (
             <button
-              onClick={onCheckOut}
+              onClick={safeOnCheckOut}
               className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-extrabold text-indigo-600"
             >
               <LogOut className="h-3 w-3" />
               Check-out
             </button>
           )}
-          {checkOutTime && (
+          {safeCheckOutTime && (
             <div className="flex-1 rounded-xl bg-slate-50 p-2 text-center">
-              <p className="text-xs font-bold text-slate-600">Départ à {checkOutTime}</p>
+              <p className="text-xs font-bold text-slate-600">Départ à {safeCheckOutTime}</p>
             </div>
           )}
         </div>
@@ -230,7 +375,7 @@ export function SidebarUser({
           </div>
           <div className="flex items-center gap-1">
             <Sun className="h-3 w-3 text-amber-500" />
-            <span className="text-xs font-bold text-indigo-600">{staffInfo.shift}</span>
+            <span className="text-xs font-bold text-indigo-600">{safeStaffInfo.shift}</span>
           </div>
         </div>
         <div className="relative h-1.5 bg-indigo-100 rounded-full mb-3">
@@ -239,15 +384,15 @@ export function SidebarUser({
         <div className="flex justify-between text-xs">
           <div>
             <p className="text-slate-500">Début</p>
-            <p className="font-bold text-slate-700">{shiftSchedule.startTime}</p>
+            <p className="font-bold text-slate-700">{safeShiftSchedule.startTime}</p>
           </div>
           <div className="text-center">
             <p className="text-slate-500">Pause</p>
-            <p className="font-bold text-slate-700">{shiftSchedule.breakTime}</p>
+            <p className="font-bold text-slate-700">{safeShiftSchedule.breakTime}</p>
           </div>
           <div className="text-right">
             <p className="text-slate-500">Fin</p>
-            <p className="font-bold text-slate-700">{shiftSchedule.endTime}</p>
+            <p className="font-bold text-slate-700">{safeShiftSchedule.endTime}</p>
           </div>
         </div>
       </div>
@@ -267,9 +412,25 @@ export function SidebarUser({
           </div>
         </div>
         <div className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
-          3
+          {unreadCount}
         </div>
       </Link>
+
+      {latestNotification && (
+        <div className="fixed bottom-5 left-5 z-50 max-w-sm rounded-3xl border border-indigo-100 bg-white p-4 shadow-2xl shadow-indigo-100">
+          <p className="text-xs font-extrabold uppercase tracking-wide text-indigo-600">
+            Nouvelle alerte
+          </p>
+          <p className="mt-1 text-sm font-extrabold text-slate-950">
+            {latestNotification.title}
+          </p>
+          <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">
+            {latestNotification.body}
+          </p>
+        </div>
+      )}
     </aside>
   );
 }
+
+export default SidebarUser;

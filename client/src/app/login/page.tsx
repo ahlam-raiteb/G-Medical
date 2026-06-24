@@ -1,37 +1,91 @@
 
 'use client';
-import { useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  getDashboardPath,
+  getStoredSession,
+  isPathAllowedForRole,
+  storeSession,
+} from '@/lib/auth';
+import { getApiUrl } from '@/lib/api';
 
-export default function LoginPage() {
+type LoginResponse = {
+  accessToken: string;
+  user: {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    role: 'ADMIN' | 'MEMBER';
+  };
+};
+
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [userType, setUserType] = useState<'admin' | 'user'>('admin');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    const session = getStoredSession();
+
+    if (session) {
+      router.replace(getDashboardPath(session.user.role));
+    }
+  }, [router]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    
-    // Simulation d'authentification
-    if (userType === 'admin') {
-      // Vérification pour admin
-      if (email === 'admin@lm6e.ma' && password === 'admin123') {
-        console.log('Admin login successful');
-        router.push('/dashboard/admin');
-      } else {
-        setError('Email ou mot de passe administrateur incorrect');
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch(`${getApiUrl()}/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email,
+          password,
+          role: userType === 'admin' ? 'ADMIN' : 'MEMBER',
+        }),
+      });
+
+      const data = (await response.json()) as LoginResponse & {
+        message?: string | string[];
+      };
+
+      if (!response.ok) {
+        const message = Array.isArray(data.message)
+          ? data.message[0]
+          : data.message;
+        setError(message ?? 'Email ou mot de passe incorrect');
+        return;
       }
-    } else {
-      // Vérification pour utilisateur normal
-      if (email === 'user@medcare.com' && password === 'user123') {
-        console.log('User login successful');
-        router.push('/dashboard/user');
-      } else {
-        setError('Email ou mot de passe utilisateur incorrect');
-      }
+
+      storeSession({
+        accessToken: data.accessToken,
+        user: data.user,
+      });
+
+      const redirect = searchParams.get('redirect');
+      const fallbackPath = getDashboardPath(data.user.role);
+      const nextPath =
+        redirect && isPathAllowedForRole(redirect, data.user.role)
+          ? redirect
+          : fallbackPath;
+
+      router.push(nextPath);
+    } catch {
+      setError('Impossible de joindre le serveur. Verifiez que le backend est lance.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -46,7 +100,7 @@ export default function LoginPage() {
               <span className="font-bold text-gray-800">MedCare<span className="text-pink-600">Admin</span></span>
             </Link>
             <Link href="/" className="text-gray-600 hover:text-pink-600 transition">
-              ← Retour à l'accueil
+              ← Retour à l&apos;accueil
             </Link>
           </div>
         </div>
@@ -138,48 +192,43 @@ export default function LoginPage() {
               />
             </div>
 
-            <div className="flex items-center justify-between">
-              <label className="flex items-center">
-                <input type="checkbox" className="rounded border-gray-300 text-pink-600 focus:ring-pink-500" />
-                <span className="ml-2 text-sm text-gray-600">Se souvenir de moi</span>
-              </label>
-              <a href="#" className="text-sm text-pink-600 hover:text-pink-700">
-                Mot de passe oublié ?
-              </a>
-            </div>
-
             <button
               type="submit"
+              disabled={isSubmitting}
               className={`w-full bg-gradient-to-r ${
                 userType === 'admin' 
                   ? 'from-pink-600 to-pink-700 hover:from-pink-700 hover:to-pink-800' 
                   : 'from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800'
-              } text-white font-semibold py-3 px-4 rounded-lg transition duration-300 shadow-md`}
+              } text-white font-semibold py-3 px-4 rounded-lg transition duration-300 shadow-md disabled:cursor-not-allowed disabled:opacity-70`}
             >
-              Se connecter
+              {isSubmitting ? 'Connexion...' : 'Se connecter'}
             </button>
           </form>
 
-          {/* Informations de démo */}
-          <div className="mt-8 pt-6 border-t border-gray-200">
-            <div className="text-xs text-gray-500 space-y-2">
-              <p className="text-center font-medium mb-2">⚠️ Comptes de démonstration :</p>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-gray-50 p-2 rounded">
-                  <p className="font-semibold text-pink-600">👑 Administrateur</p>
-                  <p>Email: admin@lm6e.ma</p>
-                  <p>Mot de passe: admin123</p>
-                </div>
-                <div className="bg-gray-50 p-2 rounded">
-                  <p className="font-semibold text-purple-600">👨‍⚕️ Utilisateur</p>
-                  <p>Email: user@medcare.com</p>
-                  <p>Mot de passe: user123</p>
-                </div>
-              </div>
-            </div>
-          </div>
+          <p className="mt-8 border-t border-gray-200 pt-6 text-center text-xs text-gray-500">
+            Utilisez uniquement les identifiants fournis par votre responsable médical.
+          </p>
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-white px-4 text-center">
+          <div>
+            <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-pink-600" />
+            <p className="mt-4 text-sm font-semibold text-slate-500">
+              Chargement de la connexion...
+            </p>
+          </div>
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

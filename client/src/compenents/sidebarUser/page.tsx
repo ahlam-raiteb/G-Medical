@@ -209,15 +209,13 @@ export function SidebarUser({
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 border-r border-indigo-100 bg-white p-5 lg:block overflow-y-auto">
       {/* Logo - Clickable to go to dashboard */}
-      <Link href="/dashboard/user" className="flex items-center gap-3 group">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-600 text-white shadow-lg shadow-indigo-200 transition-transform group-hover:scale-105">
-          <Activity className="h-7 w-7" />
-        </div>
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-950">
-            MedCare<span className="text-indigo-600">Staff</span>
-          </h1>
-          <p className="text-xs font-semibold text-slate-400">Espace Personnel</p>
+      <Link href="/dashboard/user" className="flex justify-center rounded-2xl p-1 transition hover:bg-indigo-50 group">
+        <div className="flex  items-center justify-center overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-lg shadow-indigo-100 transition-transform group-hover:scale-105">
+          <img
+            src="/logo.png"
+            alt="Lycée Mohammed VI d'Excellence"
+            className="h-full w-full object-contain p-1.5"
+          />
         </div>
       </Link>
 
@@ -312,7 +310,7 @@ export function SidebarUser({
 
       {/* Stock Alerts - Clickable to go to stock page */}
       <Link 
-        href="/user/stock"
+        href="/user/medicaments"
         className="mt-6 rounded-3xl bg-indigo-50 p-4 block transition hover:bg-indigo-100 hover:shadow-md"
       >
         <div className="flex items-center gap-2 mb-2">

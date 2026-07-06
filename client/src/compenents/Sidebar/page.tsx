@@ -9,7 +9,6 @@ import {
   MessageCircle,
   Bell,
   ShieldCheck,
-  Activity,
   LogOut,
   UserRound,
 } from "lucide-react";
@@ -127,19 +126,19 @@ export default function Sidebar({ activePage }: SidebarProps) {
   };
 
   return (
-    <aside className="hidden w-72 shrink-0 border-r border-pink-100 bg-white p-5 lg:block">
-      <div className="flex items-center gap-3">
+    <aside className="sticky top-0 hidden h-screen w-72 shrink-0 overflow-y-auto border-r border-pink-100 bg-white p-5 lg:block">
+      <div
+        className="flex cursor-pointer justify-center rounded-2xl p-1 transition hover:bg-pink-50"
+        onClick={() => handleNavigation("/dashboard/admin")}
+      >
         <div 
-          className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl bg-[#ec008c] text-white shadow-lg shadow-pink-200 transition hover:scale-105"
-          onClick={() => handleNavigation("/dashboard/admin")}
+          className="flex  items-center justify-center overflow-hidden rounded-2xl border border-pink-100 bg-white shadow-lg shadow-pink-100 transition hover:scale-105"
         >
-          <Activity className="h-7 w-7" />
-        </div>
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-950">
-            MedCare<span className="text-[#ec008c]">Admin</span>
-          </h1>
-          <p className="text-xs font-semibold text-slate-400">Solution Médicale</p>
+          <img
+            src="/logo.png"
+            alt="Lycée Mohammed VI d'Excellence"
+            className="h-full w-full object-contain p-1.5"
+          />
         </div>
       </div>
 

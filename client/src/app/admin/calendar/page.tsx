@@ -110,11 +110,11 @@ export default function AdminCalendarPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-950">
-      <div className="flex min-h-screen">
+    <div className="h-screen overflow-hidden bg-white text-slate-950">
+      <div className="flex h-screen overflow-hidden">
         <Sidebar activePage="Calendrier" />
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8">
+        <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
           <header className="mb-8 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div>
               <div className="mb-3 inline-flex rounded-full bg-pink-100 px-4 py-2 text-xs font-extrabold text-[#ec008c]">Calendrier connecté</div>

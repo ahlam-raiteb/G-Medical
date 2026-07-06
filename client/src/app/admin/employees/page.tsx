@@ -2,7 +2,7 @@
 
 import Sidebar from "@/compenents/Sidebar/page";
 import { ApiError, apiFetch } from "@/lib/api";
-import { RefreshCw, Search, Trash2, UserPlus, Users } from "lucide-react";
+import { AlertTriangle, RefreshCw, Search, Trash2, UserCheck, UserPlus, Users, X } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Employee = {
@@ -29,12 +29,19 @@ type EmployeesResponse = {
   employees: Employee[];
 };
 
+type EmployeeStatusAction = "ACTIVATE" | "DEACTIVATE";
+
 export default function EmployeesPage() {
   const [data, setData] = useState<EmployeesResponse | null>(null);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [updatingEmployeeId, setUpdatingEmployeeId] = useState<string | null>(null);
+  const [statusConfirm, setStatusConfirm] = useState<{
+    employee: Employee;
+    action: EmployeeStatusAction;
+  } | null>(null);
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
@@ -99,22 +106,51 @@ export default function EmployeesPage() {
   };
 
   const deactivate = async (employee: Employee) => {
-    if (!window.confirm(`Désactiver ${employee.name} ?`)) return;
     setError("");
+    setUpdatingEmployeeId(employee.id);
     try {
       await apiFetch<Employee>(`/admin/employees/${employee.id}`, { method: "DELETE" });
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Impossible de désactiver l'employé");
+    } finally {
+      setUpdatingEmployeeId(null);
     }
   };
 
+  const activate = async (employee: Employee) => {
+    setError("");
+    setUpdatingEmployeeId(employee.id);
+    try {
+      await apiFetch<Employee>(`/admin/employees/${employee.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "ACTIVE" }),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Impossible de réactiver l'employé");
+    } finally {
+      setUpdatingEmployeeId(null);
+    }
+  };
+
+  const confirmStatusChange = async () => {
+    if (!statusConfirm) return;
+    const { employee, action } = statusConfirm;
+    setStatusConfirm(null);
+    if (action === "DEACTIVATE") {
+      await deactivate(employee);
+      return;
+    }
+    await activate(employee);
+  };
+
   return (
-    <div className="min-h-screen bg-white text-slate-950">
-      <div className="flex min-h-screen">
+    <div className="h-screen overflow-hidden bg-white text-slate-950">
+      <div className="flex h-screen overflow-hidden">
         <Sidebar activePage="Employés" />
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8">
+        <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
           <header className="mb-8 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div>
               <div className="mb-3 inline-flex rounded-full bg-pink-100 px-4 py-2 text-xs font-extrabold text-[#ec008c]">
@@ -221,9 +257,26 @@ export default function EmployeesPage() {
                           </span>
                         </td>
                         <td className="px-5 py-4 text-right">
-                          <button disabled={employee.status !== "ACTIVE"} onClick={() => void deactivate(employee)} className="inline-flex items-center gap-2 rounded-2xl px-3 py-2 text-xs font-extrabold text-slate-500 hover:bg-pink-50 hover:text-[#ec008c] disabled:cursor-not-allowed disabled:opacity-40">
-                            <Trash2 className="h-4 w-4" />
-                            Désactiver
+                          <button
+                            disabled={updatingEmployeeId === employee.id}
+                            onClick={() =>
+                              setStatusConfirm({
+                                employee,
+                                action: employee.status === "ACTIVE" ? "DEACTIVATE" : "ACTIVATE",
+                              })
+                            }
+                            className={`inline-flex items-center gap-2 rounded-2xl px-3 py-2 text-xs font-extrabold transition disabled:cursor-wait disabled:opacity-60 ${
+                              employee.status === "ACTIVE"
+                                ? "text-slate-500 hover:bg-pink-50 hover:text-[#ec008c]"
+                                : "text-emerald-600 hover:bg-emerald-50"
+                            }`}
+                          >
+                            {employee.status === "ACTIVE" ? <Trash2 className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
+                            {updatingEmployeeId === employee.id
+                              ? "Mise à jour..."
+                              : employee.status === "ACTIVE"
+                                ? "Désactiver"
+                                : "Activer"}
                           </button>
                         </td>
                       </tr>
@@ -235,6 +288,79 @@ export default function EmployeesPage() {
           </section>
         </main>
       </div>
+
+      {statusConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl border border-pink-100 bg-white p-5 shadow-2xl shadow-pink-200">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
+                    statusConfirm.action === "DEACTIVATE"
+                      ? "bg-pink-50 text-[#ec008c]"
+                      : "bg-emerald-50 text-emerald-600"
+                  }`}
+                >
+                  {statusConfirm.action === "DEACTIVATE" ? (
+                    <AlertTriangle className="h-6 w-6" />
+                  ) : (
+                    <UserCheck className="h-6 w-6" />
+                  )}
+                </div>
+                <div>
+                  <p className="inline-flex rounded-full bg-pink-100 px-3 py-1 text-xs font-extrabold text-[#ec008c]">
+                    Confirmation
+                  </p>
+                  <h3 className="mt-3 text-xl font-extrabold text-slate-950">
+                    {statusConfirm.action === "DEACTIVATE" ? "Désactiver ce compte ?" : "Réactiver ce compte ?"}
+                  </h3>
+                  <p className="mt-2 text-sm font-semibold leading-6 text-slate-500">
+                    {statusConfirm.action === "DEACTIVATE"
+                      ? `${statusConfirm.employee.name} ne pourra plus se connecter jusqu’à réactivation.`
+                      : `${statusConfirm.employee.name} pourra de nouveau accéder à son espace.`}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setStatusConfirm(null)}
+                className="rounded-2xl border border-pink-100 p-2 text-slate-500 transition hover:bg-pink-50 hover:text-[#ec008c]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-5 rounded-2xl bg-slate-50 px-4 py-3">
+              <p className="text-sm font-extrabold text-slate-950">{statusConfirm.employee.name}</p>
+              <p className="text-xs font-semibold text-slate-500">
+                {statusConfirm.employee.role ?? "Membre"} • {statusConfirm.employee.email}
+              </p>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setStatusConfirm(null)}
+                className="rounded-2xl border border-pink-100 bg-white px-5 py-3 text-sm font-extrabold text-slate-600 transition hover:bg-pink-50 hover:text-[#ec008c]"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmStatusChange()}
+                className={`rounded-2xl px-5 py-3 text-sm font-extrabold text-white shadow-lg transition ${
+                  statusConfirm.action === "DEACTIVATE"
+                    ? "bg-[#ec008c] shadow-pink-200 hover:bg-pink-600"
+                    : "bg-emerald-600 shadow-emerald-100 hover:bg-emerald-700"
+                }`}
+              >
+                {statusConfirm.action === "DEACTIVATE" ? "Oui, désactiver" : "Oui, activer"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -19,6 +19,7 @@ type Medication = {
   id: string;
   name: string;
   quantity: number;
+  reste: number;
   minQuantity: number;
   unit: string;
   location: string | null;
@@ -117,11 +118,11 @@ export default function NotificationsPage() {
 
   const notifications = useMemo(() => {
     const lowStock = stock
-      .filter((item) => item.quantity <= item.minQuantity)
+      .filter((item) => item.reste <= item.minQuantity)
       .map((item) => ({
         id: `stock-${item.id}`,
         title: `Stock bas: ${item.name}`,
-        description: `${item.quantity} ${item.unit} restant(s), minimum ${item.minQuantity}. ${item.location ?? ""}`,
+        description: `${item.reste} ${item.unit} restant(s), minimum ${item.minQuantity}. ${item.location ?? ""}`,
         date: null,
         icon: Pill,
         tone: "pink",
@@ -181,10 +182,10 @@ export default function NotificationsPage() {
   }, [events, shifts, stock, systemNotifications, tasks]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 text-slate-950">
-      <SidebarUser activeTab="notifications" stats={{ lowStock: stock.filter((item) => item.quantity <= item.minQuantity).length, totalThisWeek: shifts.length }} />
+    <div className="h-screen overflow-hidden bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 text-slate-950">
+      <SidebarUser activeTab="notifications" stats={{ lowStock: stock.filter((item) => item.reste <= item.minQuantity).length, totalThisWeek: shifts.length }} />
 
-      <main className="min-h-screen px-4 py-6 lg:pl-80 lg:pr-8">
+      <main className="h-screen overflow-y-auto px-4 py-6 lg:pl-80 lg:pr-8">
         <div className="mx-auto max-w-6xl">
           <header className="mb-6 flex flex-col gap-4 rounded-3xl border border-indigo-100 bg-white p-6 shadow-sm shadow-indigo-50 md:flex-row md:items-center md:justify-between">
             <div>
@@ -218,35 +219,33 @@ export default function NotificationsPage() {
             <SummaryCard label="À venir" value={shifts.filter((shift) => new Date(shift.startsAt).getTime() >= Date.now()).length} icon={CalendarDays} tone="emerald" />
           </section>
 
-          <section className="mt-6 rounded-3xl border border-indigo-100 bg-white p-5 shadow-sm shadow-indigo-50">
+          <section className="mt-6 rounded-3xl border border-indigo-100 bg-white shadow-sm shadow-indigo-50">
             {isLoading ? (
-              <p className="rounded-2xl bg-slate-50 p-5 text-center text-sm font-semibold text-slate-500">
+              <p className="m-4 rounded-2xl bg-slate-50 p-5 text-center text-sm font-semibold text-slate-500">
                 Chargement des notifications...
               </p>
             ) : notifications.length === 0 ? (
-              <div className="rounded-2xl bg-emerald-50 p-8 text-center">
+              <div className="m-4 rounded-2xl bg-emerald-50 p-8 text-center">
                 <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
                 <h2 className="mt-3 text-lg font-extrabold text-slate-950">Tout est calme</h2>
                 <p className="mt-1 text-sm font-semibold text-slate-500">Aucune alerte active pour le moment.</p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-indigo-50">
                 {notifications.map((notification) => {
                   const Icon = notification.icon;
                   const colors = getTone(notification.tone);
 
                   return (
-                    <article key={notification.id} className="flex gap-4 rounded-3xl border border-slate-100 bg-white p-4 shadow-sm">
-                      <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${colors.bg} ${colors.text}`}>
-                        <Icon className="h-6 w-6" />
+                    <article key={notification.id} className="flex items-center gap-3 px-4 py-3 transition hover:bg-indigo-50/40">
+                      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl ${colors.bg} ${colors.text}`}>
+                        <Icon className="h-5 w-5" />
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
-                          <h2 className="font-extrabold text-slate-950">{notification.title}</h2>
-                          <span className="text-xs font-bold text-slate-400">{formatDate(notification.date)}</span>
-                        </div>
-                        <p className="mt-1 text-sm font-semibold leading-6 text-slate-500">{notification.description}</p>
+                      <div className="min-w-0 flex-1 lg:flex lg:items-center lg:gap-3">
+                        <h2 className="shrink-0 font-extrabold text-slate-950">{notification.title}</h2>
+                        <p className="min-w-0 truncate text-sm font-semibold text-slate-500">{notification.description}</p>
                       </div>
+                      <span className="shrink-0 text-xs font-bold text-slate-400">{formatDate(notification.date)}</span>
                     </article>
                   );
                 })}

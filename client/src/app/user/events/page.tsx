@@ -52,10 +52,10 @@ export default function UserEventsPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 text-slate-950">
+    <div className="h-screen overflow-hidden bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 text-slate-950">
       <SidebarUser activeTab="events" />
 
-      <main className="min-h-screen px-4 py-6 lg:pl-80 lg:pr-8">
+      <main className="h-screen overflow-y-auto px-4 py-6 lg:pl-80 lg:pr-8">
         <div className="mx-auto max-w-6xl">
           <header className="mb-6 flex flex-col gap-4 rounded-3xl border border-indigo-100 bg-white p-6 shadow-sm shadow-indigo-50 md:flex-row md:items-center md:justify-between">
             <div>

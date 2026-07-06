@@ -9,6 +9,8 @@ build/
 .env
 .env.*
 !.env.example
+!.env.docker.example
+!.env.nutanix.example
 .DS_Store
 uploads/
 data/

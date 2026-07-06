@@ -9,7 +9,7 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { AuthService } from '../auth/auth.service';
-import { TokenPayload } from '../auth/auth.types';
+import { TokenPayload } from '../auth/types/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 
 type SocketUser = TokenPayload & {

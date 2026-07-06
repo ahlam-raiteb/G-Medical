@@ -10,6 +10,27 @@ export class ChatService {
     private readonly notificationsGateway: NotificationsGateway,
   ) {}
 
+  async listRooms() {
+    const rooms = await this.prisma.chatMessage.findMany({
+      distinct: ['room'],
+      select: { room: true },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const seen = new Set<string>();
+    return [{ room: 'general' }, ...rooms]
+      .filter((item) => {
+        const room = item.room || 'general';
+        if (seen.has(room)) return false;
+        seen.add(room);
+        return true;
+      })
+      .map((item) => ({
+        id: item.room || 'general',
+        name: this.formatRoomName(item.room || 'general'),
+      }));
+  }
+
   list(room = 'general', limit = 50) {
     return this.prisma.chatMessage.findMany({
       where: { room },
@@ -48,5 +69,16 @@ export class ChatService {
     });
     this.notificationsGateway.emitChatMessage(message.room, message);
     return message;
+  }
+
+  private formatRoomName(room: string) {
+    if (room === 'general') return 'Canal général';
+    const label = room
+      .replace(/^room-/, '')
+      .replace(/-\d+$/, '')
+      .replace(/-/g, ' ')
+      .trim();
+    if (!label) return 'Conversation';
+    return label.charAt(0).toUpperCase() + label.slice(1);
   }
 }

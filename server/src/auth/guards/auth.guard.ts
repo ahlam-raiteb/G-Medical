@@ -5,8 +5,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
-import { AuthService } from './auth.service';
-import { TokenPayload } from './auth.types';
+import { AuthService } from '../auth.service';
+import { TokenPayload } from '../types/auth.types';
 
 export type AuthenticatedRequest = Request & {
   user: TokenPayload;

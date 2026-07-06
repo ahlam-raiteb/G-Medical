@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { TokenPayload } from '../auth/auth.types';
+import { TokenPayload } from '../auth/types/auth.types';
 import { CreateTaskDto, UpdateTaskDto } from './dto/task.dto';
 
 @Injectable()

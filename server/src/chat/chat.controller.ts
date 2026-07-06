@@ -7,8 +7,8 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { AuthGuard } from '../auth/auth.guard';
-import type { AuthenticatedRequest } from '../auth/auth.guard';
+import { AuthGuard } from '../auth/guards/auth.guard';
+import type { AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { ChatService } from './chat.service';
 import { CreateChatMessageDto } from './dto/chat-message.dto';
 
@@ -16,6 +16,11 @@ import { CreateChatMessageDto } from './dto/chat-message.dto';
 @UseGuards(AuthGuard)
 export class ChatController {
   constructor(private readonly chatService: ChatService) {}
+
+  @Get('rooms')
+  rooms() {
+    return this.chatService.listRooms();
+  }
 
   @Get('messages')
   list(

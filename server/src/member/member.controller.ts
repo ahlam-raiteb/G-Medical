@@ -1,15 +1,19 @@
 import {
+  Body,
   Controller,
   Get,
+  Param,
+  Post,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
-import { AuthGuard } from '../auth/auth.guard';
-import type { AuthenticatedRequest } from '../auth/auth.guard';
-import { Roles } from '../auth/roles.decorator';
-import { RolesGuard } from '../auth/roles.guard';
+import { AuthGuard } from '../auth/guards/auth.guard';
+import type { AuthenticatedRequest } from '../auth/guards/auth.guard';
+import { Roles } from '../auth/decorator/roles.decorator';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { CreateStockMovementDto } from '../admin/dto/stock.dto';
 import { MemberService } from './member.service';
 
 @Controller('member')
@@ -26,6 +30,19 @@ export class MemberController {
   @Get('stock')
   stock(@Query('search') search?: string) {
     return this.memberService.getStock(search);
+  }
+
+  @Get('students/badge/:badge')
+  lookupStudentByBadge(@Param('badge') badge: string) {
+    return this.memberService.lookupStudentByBadge(badge);
+  }
+
+  @Post('stock/movements')
+  createStockMovement(
+    @Body() dto: CreateStockMovementDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.memberService.createStockMovement(dto, request.user.sub);
   }
 
   @Get('events')

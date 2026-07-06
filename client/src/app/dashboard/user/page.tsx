@@ -7,7 +7,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
-type Medication = { id: string; name: string; quantity: number; minQuantity: number; unit: string };
+type Medication = { id: string; name: string; quantity: number; reste: number; minQuantity: number; unit: string };
 type Shift = { id: string; type: string; startsAt: string; endsAt: string };
 type Task = { id: string; title: string; status: string; dueDate: string | null };
 type ChatMessage = { id: string; body: string; createdAt: string; sender: { firstName: string; lastName: string } };
@@ -55,15 +55,15 @@ export default function UserDashboardPage() {
     void load();
   }, []);
 
-  const lowStock = stock.filter((item) => item.quantity <= item.minQuantity);
+  const lowStock = stock.filter((item) => item.reste <= item.minQuantity);
   const upcomingShifts = shifts.filter((shift) => new Date(shift.startsAt).getTime() >= Date.now()).slice(0, 5);
   const activeTasks = tasks.filter((task) => task.status !== "DONE" && task.status !== "CANCELLED");
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 text-slate-950">
+    <div className="h-screen overflow-hidden bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 text-slate-950">
       <SidebarUser activeTab="dashboard" stats={{ lowStock: lowStock.length, totalThisWeek: shifts.length }} />
 
-      <main className="min-h-screen px-4 py-6 lg:pl-80 lg:pr-8">
+      <main className="h-screen overflow-y-auto px-4 py-6 lg:pl-80 lg:pr-8">
         <div className="mx-auto max-w-7xl">
           <header className="mb-6 flex flex-col gap-4 rounded-3xl border border-indigo-100 bg-white p-6 shadow-sm shadow-indigo-50 md:flex-row md:items-center md:justify-between">
             <div>

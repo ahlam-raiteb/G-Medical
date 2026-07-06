@@ -1,0 +1,86 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gmedical-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-gmedical}
+      POSTGRES_USER: ${POSTGRES_USER:-gmedical}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gmedical_dev_password}
+    ports:
+      - "localhost:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - gmedical_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-gmedical} -d ${POSTGRES_DB:-gmedical}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # server:
+  #   build:
+  #     context: ./server
+  #     dockerfile: Dockerfile
+  #   container_name: gmedical-server
+  #   restart: unless-stopped
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   environment:
+  #     DATABASE_URL: postgresql://${POSTGRES_USER:-gmedical}:${POSTGRES_PASSWORD:-gmedical_dev_password}@postgres:5432/${POSTGRES_DB:-gmedical}?schema=public
+  #     JWT_SECRET: ${JWT_SECRET:-gmedical-development-jwt-secret-change-before-production}
+  #     PORT: 5055
+  #     HOST: 0.0.0.0
+  #     CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
+  #     DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-admin123-change-me}
+  #     DEMO_MEMBER_PASSWORD: ${DEMO_MEMBER_PASSWORD:-member123-change-me}
+  #   ports:
+  #     - "${SERVER_PORT:-5055}:5055"
+  #   healthcheck:
+  #     test:
+  #       [
+  #         "CMD",
+  #         "node",
+  #         "-e",
+  #         "fetch('http://localhost:5055/api').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+  #       ]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 12
+
+  #  client:
+  #   build:
+  #     context: ./client
+  #     dockerfile: Dockerfile
+  #     args:
+  #       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5055/api}
+  #   container_name: gmedical-client
+  #   restart: unless-stopped
+  #   depends_on:
+  #     server:
+  #       condition: service_healthy
+  #   environment:
+  #     NODE_ENV: production
+  #     NEXT_TELEMETRY_DISABLED: 1
+  #     PORT: 3000
+  #     HOSTNAME: 0.0.0.0
+  #   ports:
+  #     - "${CLIENT_PORT:-3000}:3000"
+  #   healthcheck:
+  #     test:
+  #       [
+  #         "CMD",
+  #         "node",
+  #         "-e",
+  #         "fetch('http://localhost:3000').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+  #       ]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 12
+
+volumes:
+  gmedical_postgres_data:

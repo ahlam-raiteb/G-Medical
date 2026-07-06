@@ -74,11 +74,18 @@ model User {
 
 model Medication {
   id          String          @id @default(cuid())
+  stockNumber String?
   name        String
   reference   String?         @unique
   category    String?
   unit        String          @default("unit")
   quantity    Int             @default(0)
+  da1         Int             @default(0)
+  da2         Int             @default(0)
+  da3         Int             @default(0)
+  da4         Int             @default(0)
+  da5         Int             @default(0)
+  reste       Int             @default(0)
   minQuantity Int             @default(0)
   location    String?
   batch       String?

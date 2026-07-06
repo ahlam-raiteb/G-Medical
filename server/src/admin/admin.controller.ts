@@ -8,13 +8,16 @@ import {
   Post,
   Query,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { UserRole } from '@prisma/client';
-import { AuthGuard } from '../auth/auth.guard';
-import type { AuthenticatedRequest } from '../auth/auth.guard';
-import { Roles } from '../auth/roles.decorator';
-import { RolesGuard } from '../auth/roles.guard';
+import { AuthGuard } from '../auth/guards/auth.guard';
+import type { AuthenticatedRequest } from '../auth/guards/auth.guard';
+import { Roles } from '../auth/decorator/roles.decorator';
+import { RolesGuard } from '../auth/guards/roles.guard';
 import { AdminService } from './admin.service';
 import {
   CreateMedicalEventDto,
@@ -23,6 +26,7 @@ import {
 import { CreateEmployeeDto, UpdateEmployeeDto } from './dto/employee.dto';
 import { CreateShiftDto, UpdateShiftDto } from './dto/shift.dto';
 import {
+  AddStockDistributionDto,
   CreateMedicationDto,
   CreateStockMovementDto,
   UpdateMedicationDto,
@@ -39,14 +43,33 @@ export class AdminController {
     return this.adminService.getStockDashboard(search);
   }
 
+  @Get('students/badge/:badge')
+  lookupStudentByBadge(@Param('badge') badge: string) {
+    return this.adminService.lookupStudentByBadge(badge);
+  }
+
   @Post('stock/items')
   createMedication(@Body() dto: CreateMedicationDto) {
     return this.adminService.createMedication(dto);
   }
 
+  @Post('stock/import')
+  @UseInterceptors(FileInterceptor('file'))
+  importStock(@UploadedFile() file?: Express.Multer.File) {
+    return this.adminService.importStockFromExcel(file);
+  }
+
   @Patch('stock/items/:id')
   updateMedication(@Param('id') id: string, @Body() dto: UpdateMedicationDto) {
     return this.adminService.updateMedication(id, dto);
+  }
+
+  @Post('stock/items/:id/distributions')
+  addStockDistribution(
+    @Param('id') id: string,
+    @Body() dto: AddStockDistributionDto,
+  ) {
+    return this.adminService.addStockDistribution(id, dto);
   }
 
   @Delete('stock/items/:id')

@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { TokenPayload } from '../auth/auth.types';
+import { TokenPayload } from '../auth/types/auth.types';
 import { NotificationsGateway } from './notifications.gateway';
 
 const EXPIRY_WARNING_DAYS = 30;
@@ -73,11 +73,13 @@ export class NotificationsService implements OnModuleInit {
     let createdOrUpdated = 0;
 
     for (const medication of medications) {
-      if (medication.quantity <= medication.minQuantity) {
+      const remainingStock = medication.reste;
+
+      if (remainingStock <= medication.minQuantity) {
         await this.upsertAndEmit({
           fingerprint: `stock-low:${medication.id}`,
           title: `Stock bas: ${medication.name}`,
-          body: `${medication.quantity} ${medication.unit} restant(s). Seuil minimum: ${medication.minQuantity}.`,
+          body: `${remainingStock} ${medication.unit} restant(s). Seuil minimum: ${medication.minQuantity}.`,
           type: 'STOCK_LOW',
           severity: 'WARNING',
           medicationId: medication.id,
@@ -86,7 +88,7 @@ export class NotificationsService implements OnModuleInit {
         await this.upsertAndEmit({
           fingerprint: `staff-stock-low:${medication.id}`,
           title: `Stock bas: ${medication.name}`,
-          body: `${medication.quantity} ${medication.unit} restant(s). Prévenir l'administration si besoin.`,
+          body: `${remainingStock} ${medication.unit} restant(s). Prévenir l'administration si besoin.`,
           type: 'STOCK_LOW',
           severity: 'WARNING',
           medicationId: medication.id,

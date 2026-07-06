@@ -22,9 +22,11 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const session = getStoredSession();
   const headers = new Headers(init.headers);
+  const isFormData =
+    typeof FormData !== "undefined" && init.body instanceof FormData;
 
   headers.set("Accept", "application/json");
-  if (init.body && !headers.has("Content-Type")) {
+  if (init.body && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
   if (session?.accessToken) {

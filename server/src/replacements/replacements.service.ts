@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ReplacementStatus, UserRole } from '@prisma/client';
-import { TokenPayload } from '../auth/auth.types';
+import { TokenPayload } from '../auth/types/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateReplacementDto,

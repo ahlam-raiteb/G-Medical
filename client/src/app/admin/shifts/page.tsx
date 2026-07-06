@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Search,
   Users,
+  X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
@@ -62,6 +63,13 @@ const shiftTypeOptions: Array<{ value: ShiftType; label: string }> = [
   { value: "ON_CALL", label: "Astreinte" },
 ];
 
+const shiftTimeDefaults: Record<ShiftType, { startsAt: string; endsAt: string }> = {
+  MORNING: { startsAt: "07:00", endsAt: "15:00" },
+  EVENING: { startsAt: "15:00", endsAt: "23:00" },
+  NIGHT: { startsAt: "23:00", endsAt: "07:00" },
+  ON_CALL: { startsAt: "08:00", endsAt: "18:00" },
+};
+
 function startOfWeek(date: Date) {
   const copy = new Date(date);
   const day = copy.getDay() || 7;
@@ -77,7 +85,18 @@ function addDays(date: Date, days: number) {
 }
 
 function toDateInputValue(date: Date) {
-  return date.toISOString().slice(0, 10);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function toLocalDateTime(date: string, time: string) {
+  return new Date(`${date}T${time}:00`);
+}
+
+function dateInputFromIso(value: string) {
+  return toDateInputValue(new Date(value));
 }
 
 function formatHour(value: string) {
@@ -103,12 +122,13 @@ export default function ShiftsPage() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [editingShiftId, setEditingShiftId] = useState<string | null>(null);
+  const [draggedShiftId, setDraggedShiftId] = useState<string | null>(null);
   const [form, setForm] = useState({
     memberId: "",
     type: "MORNING" as ShiftType,
     date: toDateInputValue(new Date()),
-    startsAt: "07:00",
-    endsAt: "15:00",
+    ...shiftTimeDefaults.MORNING,
     note: "",
   });
 
@@ -170,18 +190,48 @@ export default function ShiftsPage() {
     (shift) => toDateInputValue(new Date(shift.startsAt)) === todayKey,
   );
 
+  const setShiftType = (type: ShiftType) => {
+    setForm((current) => ({
+      ...current,
+      type,
+      ...shiftTimeDefaults[type],
+    }));
+  };
+
+  const resetForm = () => {
+    setEditingShiftId(null);
+    setForm((current) => ({
+      memberId: current.memberId || employees[0]?.id || "",
+      type: "MORNING",
+      date: toDateInputValue(new Date()),
+      ...shiftTimeDefaults.MORNING,
+      note: "",
+    }));
+  };
+
+  const editShift = (shift: Shift) => {
+    setEditingShiftId(shift.id);
+    setForm({
+      memberId: shift.member.id,
+      type: shift.type,
+      date: dateInputFromIso(shift.startsAt),
+      ...shiftTimeDefaults[shift.type],
+      note: shift.note ?? "",
+    });
+  };
+
   const submitShift = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
     setIsSaving(true);
 
     try {
-      const startsAt = new Date(`${form.date}T${form.startsAt}:00`);
-      const endsAt = new Date(`${form.date}T${form.endsAt}:00`);
+      const startsAt = toLocalDateTime(form.date, form.startsAt);
+      const endsAt = toLocalDateTime(form.date, form.endsAt);
       if (endsAt <= startsAt) endsAt.setDate(endsAt.getDate() + 1);
 
-      await apiFetch<Shift>("/admin/shifts", {
-        method: "POST",
+      await apiFetch<Shift>(editingShiftId ? `/admin/shifts/${editingShiftId}` : "/admin/shifts", {
+        method: editingShiftId ? "PATCH" : "POST",
         body: JSON.stringify({
           memberId: form.memberId,
           type: form.type,
@@ -191,21 +241,47 @@ export default function ShiftsPage() {
         }),
       });
 
-      setForm((current) => ({ ...current, note: "" }));
+      resetForm();
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Impossible d'ajouter le shift");
+      setError(err instanceof ApiError ? err.message : "Impossible d'enregistrer le shift");
     } finally {
       setIsSaving(false);
     }
   };
 
+  const moveShift = async (shift: Shift, memberId: string, date: string) => {
+    setError("");
+    try {
+      const defaults = shiftTimeDefaults[shift.type];
+      const startsAt = toLocalDateTime(date, defaults.startsAt);
+      const endsAt = toLocalDateTime(date, defaults.endsAt);
+      if (endsAt <= startsAt) endsAt.setDate(endsAt.getDate() + 1);
+
+      await apiFetch<Shift>(`/admin/shifts/${shift.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          memberId,
+          type: shift.type,
+          startsAt: startsAt.toISOString(),
+          endsAt: endsAt.toISOString(),
+          note: shift.note ?? undefined,
+        }),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Impossible de déplacer le shift");
+    } finally {
+      setDraggedShiftId(null);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-white text-slate-950">
-      <div className="flex min-h-screen">
+    <div className="h-screen overflow-hidden bg-white text-slate-950">
+      <div className="flex h-screen overflow-hidden">
         <Sidebar activePage="Shifts" />
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8">
+        <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
           <header className="mb-8 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div>
               <div className="mb-3 inline-flex rounded-full bg-pink-100 px-4 py-2 text-xs font-extrabold text-[#ec008c]">
@@ -317,13 +393,38 @@ export default function ShiftsPage() {
                             const key = `${employee.id}:${toDateInputValue(day)}`;
                             const shift = shiftsByMemberAndDay.get(key);
                             return (
-                              <td key={day.toISOString()} className="px-4 py-4 text-center">
-                                <div className={`mx-auto inline-flex min-w-24 flex-col rounded-2xl border px-3 py-2 text-xs font-extrabold ${getShiftStyle(shift?.type)}`}>
+                              <td
+                                key={day.toISOString()}
+                                className="px-4 py-4 text-center"
+                                onDragOver={(event) => {
+                                  if (draggedShiftId) event.preventDefault();
+                                }}
+                                onDrop={(event) => {
+                                  event.preventDefault();
+                                  const shiftId = draggedShiftId ?? event.dataTransfer.getData("text/plain");
+                                  const movingShift = (data?.shifts ?? []).find((entry) => entry.id === shiftId);
+                                  if (movingShift) void moveShift(movingShift, employee.id, toDateInputValue(day));
+                                }}
+                              >
+                                <button
+                                  type="button"
+                                  draggable={Boolean(shift)}
+                                  onDragStart={(event) => {
+                                    if (!shift) return;
+                                    setDraggedShiftId(shift.id);
+                                    event.dataTransfer.setData("text/plain", shift.id);
+                                  }}
+                                  onDragEnd={() => setDraggedShiftId(null)}
+                                  onClick={() => shift && editShift(shift)}
+                                  className={`mx-auto inline-flex min-w-24 flex-col rounded-2xl border px-3 py-2 text-xs font-extrabold transition hover:scale-105 ${getShiftStyle(shift?.type)} ${
+                                    shift ? "cursor-grab active:cursor-grabbing" : "cursor-default"
+                                  }`}
+                                >
                                   <span>{shift?.label ?? "Repos"}</span>
                                   <span className="mt-1 font-semibold opacity-80">
                                     {shift ? `${formatHour(shift.startsAt)} - ${formatHour(shift.endsAt)}` : "—"}
                                   </span>
-                                </div>
+                                </button>
                               </td>
                             );
                           })}
@@ -337,7 +438,25 @@ export default function ShiftsPage() {
 
             <aside className="space-y-6 xl:col-span-3">
               <form onSubmit={submitShift} className="rounded-3xl border border-pink-100 bg-white p-5 shadow-sm shadow-pink-50">
-                <h3 className="text-lg font-extrabold text-slate-950">Ajouter un shift</h3>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-extrabold text-slate-950">
+                      {editingShiftId ? "Modifier le shift" : "Ajouter un shift"}
+                    </h3>
+                    <p className="mt-1 text-xs font-semibold text-slate-500">
+                      Cliquez un shift pour éditer, glissez-le pour déplacer.
+                    </p>
+                  </div>
+                  {editingShiftId && (
+                    <button
+                      type="button"
+                      onClick={resetForm}
+                      className="rounded-2xl border border-pink-100 p-2 text-slate-500 hover:bg-pink-50 hover:text-[#ec008c]"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
                 <div className="mt-4 space-y-3">
                   <select
                     value={form.memberId}
@@ -351,7 +470,7 @@ export default function ShiftsPage() {
                   </select>
                   <select
                     value={form.type}
-                    onChange={(event) => setForm({ ...form, type: event.target.value as ShiftType })}
+                    onChange={(event) => setShiftType(event.target.value as ShiftType)}
                     className="w-full rounded-2xl border border-pink-100 px-4 py-3 text-sm font-semibold outline-none focus:border-[#ec008c]"
                   >
                     {shiftTypeOptions.map((option) => (
@@ -360,12 +479,12 @@ export default function ShiftsPage() {
                   </select>
                   <input type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} className="w-full rounded-2xl border border-pink-100 px-4 py-3 text-sm font-semibold outline-none focus:border-[#ec008c]" />
                   <div className="grid grid-cols-2 gap-3">
-                    <input type="time" value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} className="rounded-2xl border border-pink-100 px-4 py-3 text-sm font-semibold outline-none focus:border-[#ec008c]" />
-                    <input type="time" value={form.endsAt} onChange={(event) => setForm({ ...form, endsAt: event.target.value })} className="rounded-2xl border border-pink-100 px-4 py-3 text-sm font-semibold outline-none focus:border-[#ec008c]" />
+                    <input type="time" value={form.startsAt} readOnly className="rounded-2xl border border-pink-100 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600 outline-none" />
+                    <input type="time" value={form.endsAt} readOnly className="rounded-2xl border border-pink-100 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600 outline-none" />
                   </div>
                   <textarea value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} placeholder="Note optionnelle" className="min-h-20 w-full rounded-2xl border border-pink-100 px-4 py-3 text-sm font-semibold outline-none focus:border-[#ec008c]" />
                   <button disabled={isSaving || employees.length === 0} className="w-full rounded-2xl bg-[#ec008c] px-4 py-3 text-sm font-extrabold text-white shadow-lg shadow-pink-200 disabled:cursor-not-allowed disabled:opacity-60">
-                    {isSaving ? "Enregistrement..." : "Créer le shift"}
+                    {isSaving ? "Enregistrement..." : editingShiftId ? "Modifier le shift" : "Créer le shift"}
                   </button>
                 </div>
               </form>

@@ -78,11 +78,11 @@ export default function AdminNotificationsPage() {
   const unread = notifications.filter((item) => !item.readAt).length;
 
   return (
-    <div className="min-h-screen bg-white text-slate-950">
-      <div className="flex min-h-screen">
+    <div className="h-screen overflow-hidden bg-white text-slate-950">
+      <div className="flex h-screen overflow-hidden">
         <Sidebar activePage="Notifications" />
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8">
+        <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
           <header className="mb-6 flex flex-col gap-4 rounded-3xl border border-pink-100 bg-white p-6 shadow-sm shadow-pink-50 md:flex-row md:items-center md:justify-between">
             <div>
               <div className="mb-3 inline-flex rounded-full bg-pink-100 px-4 py-2 text-xs font-extrabold text-[#ec008c]">
@@ -114,31 +114,40 @@ export default function AdminNotificationsPage() {
             <Summary label="Lues" value={notifications.length - unread} icon={CheckCircle2} />
           </section>
 
-          <section className="rounded-3xl border border-pink-100 bg-white p-5 shadow-sm shadow-pink-50">
+          <section className="rounded-3xl border border-pink-100 bg-white shadow-sm shadow-pink-50">
             {isLoading ? (
-              <p className="rounded-2xl bg-slate-50 p-5 text-center text-sm font-semibold text-slate-500">Chargement...</p>
+              <p className="m-4 rounded-2xl bg-slate-50 p-5 text-center text-sm font-semibold text-slate-500">Chargement...</p>
             ) : notifications.length === 0 ? (
-              <p className="rounded-2xl bg-slate-50 p-5 text-center text-sm font-semibold text-slate-500">Aucune notification.</p>
+              <p className="m-4 rounded-2xl bg-slate-50 p-5 text-center text-sm font-semibold text-slate-500">Aucune notification.</p>
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-pink-50">
                 {notifications.map((notification) => (
-                  <article key={notification.id} className={`rounded-3xl border p-4 ${notification.readAt ? "border-slate-100 bg-white" : "border-pink-100 bg-pink-50/60"}`}>
-                    <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                      <div>
-                        <div className="flex flex-wrap gap-2">
-                          <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#ec008c]">{notification.type}</span>
-                          <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-slate-500">{notification.severity}</span>
-                        </div>
-                        <h2 className="mt-3 font-extrabold text-slate-950">{notification.title}</h2>
-                        <p className="mt-1 text-sm font-semibold leading-6 text-slate-500">{notification.body}</p>
-                        <p className="mt-2 text-xs font-bold text-slate-400">{formatDate(notification.createdAt)}</p>
+                  <article
+                    key={notification.id}
+                    className={`flex items-center gap-3 px-4 py-3 transition hover:bg-pink-50/40 ${
+                      notification.readAt ? "bg-white" : "bg-pink-50/40"
+                    }`}
+                  >
+                    <div className={`h-2.5 w-2.5 shrink-0 rounded-full ${notification.readAt ? "bg-slate-200" : "bg-[#ec008c]"}`} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-pink-50 px-2.5 py-1 text-[10px] font-extrabold text-[#ec008c]">{notification.type}</span>
+                        <span className="rounded-full bg-slate-50 px-2.5 py-1 text-[10px] font-extrabold text-slate-500">{notification.severity}</span>
+                        <span className="text-xs font-bold text-slate-400">{formatDate(notification.createdAt)}</span>
                       </div>
-                      {!notification.readAt && (
-                        <button onClick={() => void markRead(notification)} className="rounded-2xl bg-[#ec008c] px-4 py-2 text-xs font-extrabold text-white shadow-sm shadow-pink-200">
-                          Marquer lu
-                        </button>
-                      )}
+                      <div className="mt-1 flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center">
+                        <h2 className="shrink-0 font-extrabold text-slate-950">{notification.title}</h2>
+                        <p className="min-w-0 truncate text-sm font-semibold text-slate-500 lg:pl-2">{notification.body}</p>
+                      </div>
                     </div>
+                    {!notification.readAt && (
+                      <button
+                        onClick={() => void markRead(notification)}
+                        className="shrink-0 rounded-xl bg-[#ec008c] px-3 py-2 text-xs font-extrabold text-white shadow-sm shadow-pink-200"
+                      >
+                        Lu
+                      </button>
+                    )}
                   </article>
                 ))}
               </div>
